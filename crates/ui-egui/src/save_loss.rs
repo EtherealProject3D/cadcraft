@@ -185,7 +185,7 @@ pub fn prompt(app: &mut CadApp, ctx: &egui::Context) {
         ui.add_space(10.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let size = vec2(96.0, 22.0);
-            let save_as = ui.add(egui::Button::new(RichText::new(crate::tl!("Save As...")).color(t.text)).fill(t.accent).min_size(size));
+            let save_as = ui.add(egui::Button::new(RichText::new(crate::tl!("Save As...")).color(t.text)).fill(t.action_fill).min_size(size));
             if save_as.clicked() {
                 choice = Some(Choice::SaveAs);
             }

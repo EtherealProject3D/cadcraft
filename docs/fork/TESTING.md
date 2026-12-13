@@ -1,6 +1,40 @@
-# CC-000 baseline verification
+# Modern Classic verification
 
-## Source and environment
+## CC-001 Visual Foundation
+
+CC-001 uses the same Windows, Rust 1.99 and MSVC host as CC-000. The active Rust toolchain now includes `wasm32-unknown-unknown`. The local build and checks use the existing short-drive mapping for Cargo's Windows path limits.
+
+### Desktop checks
+
+The paired captures use the stock Bracket sample, an isolated profile, and Zoom Extents after each resize. The unchanged baseline is CC-000 at `2b8fd92`. The standard client capture is 1500 × 950 pixels, narrow is 850 × 700, and ultrawide is 2200 × 800. Both builds used 120 native DPI with 1.0× application zoom for those pairs. The Windows controls and native UI Automation tree were read alongside each capture.
+
+| Check | Result |
+| --- | --- |
+| Palette and readability | Sampled the approved toolbar, menu, status, separator, and model background colors in the dark capture. Inspected the light and dark labels, original glyphs, squared controls, group separators and alignment. |
+| Dark, light, system | Explicit dark and light each showed their intended chrome. System resolved to the host's dark appearance. |
+| Existing preferences | CC-000 wrote the isolated profile with model `#162C40`, paper `#F1DFC5`, selection `#E8B832`, a 15-point snap marker, and light mode. CC-001 read those values before changing anything. Theme switching retained the custom colors. Model, paper, and selected-entity captures exercised the three color overrides. |
+| Narrow and ultrawide | The narrow toolbar exposed its enabled More control and kept Model visible. The narrow canvas is constrained by the existing side dock widths. The ultrawide capture kept the established toolbar, palettes and status alignment. |
+| DPI | The two attached monitors reported 125% and 100% native OS scaling. The effective 150% capture used 120 native DPI and 1.2× application zoom, producing an 1800 × 1140 client. Physical 150% monitor coverage remains open. |
+| Focus and accessibility | Windows UI Automation focused the New Drawing toolbar button. The app reported real focus, the capture showed its outline, and Tab advanced to Open. The standard captures contained 252 UI Automation nodes before and 253 after. Full screen-reader operation remains outside these checks. |
+
+### Automated checks
+
+| Command | Result |
+| --- | --- |
+| `cargo build --locked --release -p cadcraft` | Passed on Windows. The final rebuild took 2m 20s. |
+| `cargo fmt --all -- --check` | Passed. |
+| `cargo test --locked --workspace --no-fail-fast` | Passed with 6,486 passed, 0 failed, 24 existing ignored, and 0 filtered out across 118 summaries. Includes the new light/dark contrast regression. |
+| `cargo test --locked --workspace chrome_geometry` | Passed all five chrome checks. The separate focused run passed the original Escape test and both shared-control state tests. |
+| `cargo clippy --locked --workspace --all-targets -- -D warnings` | Passed. |
+| `cargo xtask layers` and `cargo xtask assets` | Passed with 14 crates and no layering violations, and all 34 assets attributed. |
+| `cargo xtask parity` | Passed at 306 of 491 covered menu items. The generated report differed only in its timestamp, which was omitted from the commit. |
+| `cargo xtask wasm` | Passed for all nine WASM-safe crates after installing the target. It reported target-specific dead-code warnings in source outside the CC-001 patch. Browser runtime testing remains separate. |
+
+The first regression run exposed an Escape interaction change from reducing general spacing. Restoring the existing general spacing preserved the click and Escape sequence while retaining compact button padding. The original Escape test then passed unchanged. The toolbar overflow fixture now uses a width that exercises overflow with the smaller toolbar. The shared-control tests assert the new selected fill, pressed fill, selection underline and focus ring while retaining the original glyph, accessibility, keyboard activation, disabled-state, and cancelled-click checks.
+
+## CC-000 baseline verification
+
+### Source and environment
 
 | Item | Observed |
 | --- | --- |
@@ -12,7 +46,7 @@
 | Optional fonts | `CRAFT_FONTS_DIR` was unset. The optional embedded Craft font pack requires separate coverage, especially on the web where OS fonts are unavailable. |
 | WASM target at entry | `wasm32-unknown-unknown` was absent from the active toolchain. |
 
-## Baseline commands
+### Baseline commands
 
 Run from the unchanged source checkout and capture the exit status for each command. `cargo xtask ci` is fail-fast (formatting, Clippy, tests, i18n, assets, layers and WASM). A failure in its runner or an early stage gives no result for the later stages.
 
@@ -27,7 +61,7 @@ The initial release build, workspace test and CI commands each exited 101 before
 
 For the Windows CI runner retry, the compiled `xtask.exe` was copied outside Cargo's target directory and that copy ran the same `ci` subcommand on the detached baseline. Cargo could then rebuild its original executable. The first copied-runner attempt hit a loopback timeout in `mcp_connect::connect_with_address_routes_to_that_endpoint`. The test passed in the independent locked workspace run and in the final CI retry with `RUST_TEST_THREADS=4`. The recovered CI run verified all 34 attributed asset files, 14 crates with zero layer violations, and the translation-gap report. That report is diagnostic and uses English fallback for missing translations. WASM compilation and browser runtime coverage remain pending on a host with the target installed.
 
-## Desktop smoke matrix
+### Desktop smoke matrix
 
 Set `CADCRAFT_CONFIG_DIR` to a new disposable directory, then launch the built executable with `--sample`. For programmatic checks, configure the optional loopback control port and use the documented session-token flow. Keep screenshots and geometry evidence together with visible controls and focused elements. See the [control protocol](../control-protocol.md).
 
@@ -49,7 +83,7 @@ The native workspace restored five history rows and a floating Properties panel 
 
 Headless engine and UI harness tests complement the desktop matrix. Native secondary windows, per-monitor DPI, graphics drivers and file dialogs require runtime coverage. Browser persistence, formatting of non-Latin UI text, and platform-specific host paths require their respective environments.
 
-## Existing regression coverage to carry forward
+### Existing regression coverage to carry forward
 
 - The [UI integration harness](../../crates/ui-egui/tests/it/main.rs) groups chrome geometry, menu and toolbar visibility, drawing-tab keys, status toggles, docking workflows, floating-window focus, command input, snap cycling and property editing checks.
 - The [I/O integration suite](../../crates/io/tests/it/main.rs) contains DXF/DWG round-trip checks and existing ignored cases documenting format limitations. The [save-loss regressions](../../crates/ui-egui/tests/save_loss.rs) exercise the user-facing warnings.

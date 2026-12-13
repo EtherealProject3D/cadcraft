@@ -262,7 +262,7 @@ fn pop_window(app: &mut CadApp, ctx: &egui::Context) -> Action {
                 ui.add_space(8.0);
                 ui.allocate_ui_with_layout(vec2(ui.available_width(), size.y), egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let ready = !f.name.trim().is_empty();
-                    let create = ui.add_enabled(ready, egui::Button::new(RichText::new(crate::tl!("Create")).color(t.text)).fill(t.accent).min_size(size));
+                    let create = ui.add_enabled(ready, egui::Button::new(RichText::new(crate::tl!("Create")).color(t.text)).fill(t.action_fill).min_size(size));
                     let enter = ready && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if create.clicked() || enter {
                         let mut p = json!({
@@ -311,7 +311,7 @@ fn pop_window(app: &mut CadApp, ctx: &egui::Context) -> Action {
                 ui.add_space(8.0);
                 ui.allocate_ui_with_layout(vec2(ui.available_width(), size.y), egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let ready = !to.trim().is_empty();
-                    let ok = ui.add_enabled(ready, egui::Button::new(RichText::new(crate::tl!("Rename")).color(t.text)).fill(t.accent).min_size(size));
+                    let ok = ui.add_enabled(ready, egui::Button::new(RichText::new(crate::tl!("Rename")).color(t.text)).fill(t.action_fill).min_size(size));
                     if ok.clicked() || (ready && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
                         e.clear();
                         let place = if *folder { FOLDER } else { DRAWING };
@@ -345,7 +345,7 @@ fn pop_window(app: &mut CadApp, ctx: &egui::Context) -> Action {
                 ui.label(RichText::new(what).color(t.text_dim));
                 ui.add_space(8.0);
                 ui.allocate_ui_with_layout(vec2(ui.available_width(), size.y), egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(RichText::new(crate::tl!("Delete")).color(t.text)).fill(t.accent).min_size(size)).clicked() {
+                    if ui.add(egui::Button::new(RichText::new(crate::tl!("Delete")).color(t.text)).fill(t.action_fill).min_size(size)).clicked() {
                         action = Some(("stylesmanager", json!({ "action": "delete", "name": name, "where": if *folder { "folder" } else { "drawing" } })));
                     }
                     if ui.add(egui::Button::new(crate::tl!("Cancel")).min_size(size)).clicked() {

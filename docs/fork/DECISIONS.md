@@ -1,6 +1,13 @@
-# CC-000 architecture and decisions
+# Modern Classic architecture and decisions
 
-## Foundation decisions
+## CC-001 visual foundation
+
+- **D-005 · Palette.** The dark semantic tokens use `#1E272F` for default model space, `#303030` for the menu, `#484848` for the toolbar, `#383838` for the status bar, `#606060` for borders and separators, `#E0E0E0` for primary text, and `#4A90D9` for the base accent. Other chrome surfaces use related neutral grays. The light chrome keeps its own light palette. Both interface themes share the model-space default, and the existing Options overrides for model, paper, selection, and snap-marker size take precedence. [Theme tokens](../../crates/ui-egui/src/theme.rs)
+- **D-006 · Interaction colors.** The dark focus ring and accent text use `#A8CFFF`. The base accent gives about 2.74:1 on the toolbar, so a lighter ring keeps focus visible across rest, hover, pressed, and selected fills. The dark selected and primary-action fill uses `#355678` for text contrast. Blue and orange glyph components use contrast-adjusted tones in each theme. Underlines mark selected drawing controls by shape, and disabled glyphs retain the original shapes with reduced opacity. Decorative separators use the exact approved border color. [Control painter](../../crates/ui-egui/src/icons.rs)
+- **D-007 · Density and typography.** The existing proportional UI font stack and monospace command entry remain in use. Body and button text share the 12.5-point role, small labels use 11.5 points, and monospace uses 12 points. Shared button padding is 4 × 2 points. The horizontal toolbar has 24-point targets, 18-point original glyphs, 4-point button gaps, and a 30-point row. The status-control glyphs use 15 points in the existing 20-point targets. The existing egui scaling path handles DPI and application zoom. [Toolbar and status composition](../../crates/ui-egui/src/chrome.rs)
+- **D-008 · Pass boundary.** Toolbar, menu, drawing tabs, canvas, palettes, command line, model/layout tabs, and status retain their existing order and ownership. The visual work uses the existing command and focus paths. Docking topology and the command-line presentation remain scheduled in the later roadmap passes.
+
+## CC-000 foundation decisions
 
 - **D-001 · Baseline.** Use the roadmap's 0.22.0 commit `8273ef22d6170d81c2aeec8bcf5d53d9f8c02ff0` for build and regression comparison. At entry, the feature branch added only the fork roadmap.
 - **D-002 · Scope.** Keep this pass documentation-only. Use the existing egui/eframe shell, command registry, document model, renderer and file I/O as the foundation for later passes.

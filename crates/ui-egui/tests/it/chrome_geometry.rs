@@ -141,7 +141,7 @@ fn layout_tabs_and_add_button_work_with_toolsets_shown_or_hidden() {
 
 #[test]
 fn compact_toolbar_overflow_keeps_help_reachable() {
-    let mut h = harness(900.0, 560.0, 1.0, false);
+    let mut h = harness(680.0, 560.0, 1.0, false);
     h.get_by_label("More toolbar commands").click();
     h.run_steps(3);
     h.get_by_label("Help").click();

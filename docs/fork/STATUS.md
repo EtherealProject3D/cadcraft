@@ -1,4 +1,15 @@
-# CC-000 Foundation status
+# Modern Classic status
+
+## CC-001 Visual Foundation
+
+- **Review branch** · `feature/cc-001-visual-foundation`
+- **Base** · Accepted CC-000 at `2b8fd92b289b959b1b05ce99fc455e4b7c0ba114`
+- **Integration** · `dev` contains accepted CC-000. `main` points to the original 0.22.0 baseline.
+- **Scope** · Semantic colors, shared typography and density, compact original-icon controls, and desktop verification. The workspace layout, command routes and drawing preference schema retain their existing behavior.
+- **Verification** · Windows release, desktop smoke, 6,486 workspace tests, focused UI tests, formatting, Clippy, architecture, assets, parity, and WASM verified. Native 150% DPI and browser runtime coverage remain open.
+- **Review** · See the [handoff](HANDOFFS.md#cc-001-visual-foundation), [decisions](DECISIONS.md#cc-001-visual-foundation), and [tests](TESTING.md#cc-001-visual-foundation). CC-001 stays on its feature branch through planning review.
+
+## CC-000 Foundation
 
 - **Review branch** · `feature/cc-000-foundation`
 - **Baseline** · CADCraft 0.22.0 at `8273ef22d6170d81c2aeec8bcf5d53d9f8c02ff0`
@@ -16,4 +27,4 @@
 
 The feature branch started one commit ahead of the baseline and contained the initial [ROADMAP.md](ROADMAP.md). This status and [TESTING.md](TESTING.md) record the subsequent verification. The CC-000 patch adds five documents under `docs/fork/`. The CAD engine, file formats, lockfile, UI, license files and attribution have no changes in this patch.
 
-CC-001 is pending review of CC-000 and the verification outcomes. The [fork roadmap](ROADMAP.md) remains the record of the approved workspace and pass boundaries.
+Planning accepted CC-000 and authorized CC-001. The [fork roadmap](ROADMAP.md) records the approved workspace and pass boundaries.

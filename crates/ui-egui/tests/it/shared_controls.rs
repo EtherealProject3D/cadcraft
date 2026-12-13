@@ -44,11 +44,13 @@ fn drafting_button_preserves_multicolor_selection_and_accessibility() {
     cadcraft_ui_egui::framework::install_headless(&ctx);
     ctx.enable_accesskit();
     let mut state = ButtonState { selected: true, ..Default::default() };
-    button_frame(&ctx, &mut state, vec![]);
+    let rest = button_frame(&ctx, &mut state, vec![]);
+    let t = theme::Tokens::get();
+    assert!(rest.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == t.control_selected)));
     let center = state.response.as_ref().unwrap().rect.center();
     let out = button_frame(&ctx, &mut state, vec![Event::PointerMoved(center), pointer(center, true)]);
-    let t = theme::Tokens::get();
-    assert!(out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == t.tab_active)));
+    assert!(out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == t.control_pressed)));
+    assert!(out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::LineSegment { stroke, .. } if stroke.color == t.toggle_on)));
     assert!(out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::LineSegment { stroke, .. } if stroke.color == t.icon_accent)));
     assert!(out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Circle(c) if c.fill == t.icon_point)));
     let update = out.platform_output.accesskit_update.unwrap();
@@ -73,7 +75,7 @@ fn drafting_button_keyboard_disabled_state_and_click_cancellation() {
         ctx.memory_mut(|m| m.request_focus(response.id));
         let out = button_frame(&ctx, &mut state, vec![]);
         assert!(out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r)
-            if r.rect == response.rect.shrink(2.0) && r.stroke.color == theme::Tokens::get().accent)));
+            if r.rect == response.rect.shrink(1.0) && r.stroke.color == theme::Tokens::get().focus && r.stroke.width >= 1.5)));
         button_frame(&ctx, &mut state, vec![key(key_code, true)]);
         button_frame(&ctx, &mut state, vec![key(key_code, false)]);
         assert_eq!(state.clicks, 1);

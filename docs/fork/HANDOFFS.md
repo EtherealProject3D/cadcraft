@@ -1,4 +1,14 @@
-# CC-000 review handoff
+# Modern Classic review handoffs
+
+## CC-001 Visual Foundation
+
+CC-000 was accepted and integrated into `dev` at `2b8fd92`. The CC-001 branch starts from that commit. Review the Windows executable and the paired Bracket sample captures at standard, narrow, and ultrawide sizes. The captures use identical client dimensions within each pair. Check the seven approved dark colors, label readability, the original icon shapes, toolbar grouping, and the shape of the selected and focused indicators. The native accessibility captures record names and focus alongside the screenshots.
+
+The compact toolbar retains its existing command groups and overflow. Existing menus, drawing and layout tabs, docking, and command-line structure are part of the comparison. Check the measured results and DPI distinction alongside the palette and derived colors. [Verification](TESTING.md#cc-001-visual-foundation) · [Visual decisions](DECISIONS.md#cc-001-visual-foundation)
+
+The CC-001 branch is the review boundary. Integration into `dev` and CC-002 begin after planning review.
+
+## CC-000 Foundation
 
 Review [STATUS.md](STATUS.md) for the branch and completion state, [TESTING.md](TESTING.md) for verification, and [DECISIONS.md](DECISIONS.md) for the architecture and reuse plan. The approved workspace and pass boundaries are in the [fork roadmap](ROADMAP.md).
 

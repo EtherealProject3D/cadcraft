@@ -1,7 +1,6 @@
-//! Design tokens. Colours were measured from the reference look (dark slate chrome, near-black
-//! navy model space) and are CADCraft's own values; every widget reads them from here.
+//! Design tokens for CADCraft's Modern Classic workspace.
 //!
-//! Two palettes: [`Tokens::DARK`] (the original look) and [`Tokens::LIGHT`]. The interface theme
+//! Two palettes: [`Tokens::DARK`] and [`Tokens::LIGHT`]. The interface theme
 //! changes the chrome (title and tool bar, menus, palettes, tabs, command line, status bar,
 //! dialogs); the drawing area keeps its model-space colours in both, as drawing colours are not
 //! part of the interface theme. [`Tokens::get`] returns the palette of the theme in use, which
@@ -19,7 +18,7 @@ pub enum ThemePref {
     /// Follow the operating system's light/dark appearance, live.
     System,
     Light,
-    /// The default: CADCraft's original look.
+    /// The default Modern Classic theme.
     #[default]
     Dark,
 }
@@ -70,10 +69,17 @@ pub fn set_active(theme: Theme) {
 pub struct Tokens {
     pub chrome: Color32,
     pub chrome_dark: Color32,
+    pub menu_bar: Color32,
+    pub toolbar: Color32,
+    pub status_bar: Color32,
     pub panel: Color32,
     pub tab_active: Color32,
     pub control: Color32,
     pub control_hover: Color32,
+    pub control_pressed: Color32,
+    pub control_selected: Color32,
+    pub focus: Color32,
+    pub action_fill: Color32,
     pub border: Color32,
     pub canvas: Color32,
     pub grid_minor: Color32,
@@ -87,6 +93,7 @@ pub struct Tokens {
     pub icon_accent: Color32,
     pub icon_point: Color32,
     pub accent: Color32,
+    pub accent_text: Color32,
     pub selection: Color32,
     /// A selected annotative object at its other scales (SELECTIONANNODISPLAY): the selection
     /// colour, faded.
@@ -131,25 +138,33 @@ pub struct Tokens {
 
 impl Tokens {
     pub const DARK: Tokens = Tokens {
-        chrome: Color32::from_rgb(0x3b, 0x44, 0x53),
-        chrome_dark: Color32::from_rgb(0x31, 0x38, 0x44),
-        panel: Color32::from_rgb(0x3c, 0x44, 0x52),
-        tab_active: Color32::from_rgb(0x4e, 0x5a, 0x6e),
-        control: Color32::from_rgb(0x50, 0x5a, 0x6d),
-        control_hover: Color32::from_rgb(0x5c, 0x67, 0x7c),
-        border: Color32::from_rgb(0x23, 0x29, 0x30),
-        canvas: Color32::from_rgb(0x22, 0x28, 0x2f),
+        chrome: Color32::from_gray(0x38),
+        chrome_dark: Color32::from_gray(0x30),
+        menu_bar: Color32::from_gray(0x30),
+        toolbar: Color32::from_gray(0x48),
+        status_bar: Color32::from_gray(0x38),
+        panel: Color32::from_gray(0x3c),
+        tab_active: Color32::from_rgb(0x46, 0x50, 0x5b),
+        control: Color32::from_gray(0x48),
+        control_hover: Color32::from_gray(0x54),
+        control_pressed: Color32::from_rgb(0x29, 0x3c, 0x50),
+        control_selected: Color32::from_rgb(0x35, 0x56, 0x78),
+        focus: Color32::from_rgb(0xa8, 0xcf, 0xff),
+        action_fill: Color32::from_rgb(0x35, 0x56, 0x78),
+        border: Color32::from_gray(0x60),
+        canvas: Color32::from_rgb(0x1e, 0x27, 0x2f),
         grid_minor: Color32::from_rgb(0x29, 0x30, 0x3a),
         grid_major: Color32::from_rgb(0x31, 0x39, 0x45),
         axis_x: Color32::from_rgb(0x56, 0x28, 0x29),
         axis_y: Color32::from_rgb(0x28, 0x4a, 0x2e),
-        text: Color32::from_rgb(0xd7, 0xdb, 0xe0),
-        text_dim: Color32::from_rgb(0xa3, 0xaa, 0xb4),
-        text_faint: Color32::from_rgb(0x87, 0x8d, 0x96),
+        text: Color32::from_gray(0xe0),
+        text_dim: Color32::from_gray(0xbc),
+        text_faint: Color32::from_gray(0xb5),
         icon: Color32::from_rgb(0xcf, 0xd4, 0xdb),
-        icon_accent: Color32::from_rgb(0x4f, 0xa3, 0xf7),
-        icon_point: Color32::from_rgb(0xf0, 0x7a, 0x3a),
-        accent: Color32::from_rgb(0x3d, 0x8b, 0xfd),
+        icon_accent: Color32::from_rgb(0x91, 0xc0, 0xf4),
+        icon_point: Color32::from_rgb(0xff, 0xa0, 0x64),
+        accent: Color32::from_rgb(0x4a, 0x90, 0xd9),
+        accent_text: Color32::from_rgb(0xa8, 0xcf, 0xff),
         selection: Color32::from_rgb(0x4a, 0x8f, 0xff),
         selection_faded: Color32::from_rgba_premultiplied(0x21, 0x40, 0x72, 0x73),
         hover: Color32::from_rgb(0x9c, 0xc6, 0xff),
@@ -163,9 +178,9 @@ impl Tokens {
         window_stroke: Color32::from_rgb(0x6f, 0xa8, 0xff),
         crossing_stroke: Color32::from_rgb(0x7f, 0xe0, 0x7f),
         cmd_bg: Color32::from_rgba_premultiplied(0x34, 0x3c, 0x4a, 0xf0),
-        toggle_on: Color32::from_rgb(0x3d, 0x8b, 0xfd),
-        field: Color32::from_rgb(0x31, 0x38, 0x44),
-        select_bg: Color32::from_rgb(0x3d, 0x8b, 0xfd),
+        toggle_on: Color32::from_rgb(0x91, 0xc0, 0xf4),
+        field: Color32::from_gray(0x30),
+        select_bg: Color32::from_rgb(0x35, 0x56, 0x78),
         canvas_ink: Color32::from_rgb(0xa3, 0xaa, 0xb4),
         cmd_history: Color32::from_rgba_unmultiplied_const(0x2a, 0x30, 0x3a, 170),
         cmd_border: Color32::from_rgb(0x55, 0x5f, 0x70),
@@ -183,20 +198,28 @@ impl Tokens {
     pub const LIGHT: Tokens = Tokens {
         chrome: Color32::from_rgb(0xe4, 0xe7, 0xeb),
         chrome_dark: Color32::from_rgb(0xd5, 0xd9, 0xdf),
+        menu_bar: Color32::from_rgb(0xd5, 0xd9, 0xdf),
+        toolbar: Color32::from_rgb(0xe4, 0xe7, 0xeb),
+        status_bar: Color32::from_rgb(0xe4, 0xe7, 0xeb),
         panel: Color32::from_rgb(0xee, 0xf0, 0xf3),
         tab_active: Color32::from_rgb(0xc8, 0xd3, 0xe2),
         control: Color32::from_rgb(0xdc, 0xe0, 0xe6),
         control_hover: Color32::from_rgb(0xcb, 0xd2, 0xdc),
+        control_pressed: Color32::from_rgb(0xb6, 0xca, 0xe2),
+        control_selected: Color32::from_rgb(0xb6, 0xd3, 0xfb),
+        focus: Color32::from_rgb(0x15, 0x4b, 0x96),
+        action_fill: Color32::from_rgb(0xb6, 0xd3, 0xfb),
         border: Color32::from_rgb(0xb3, 0xba, 0xc4),
         text: Color32::from_rgb(0x1d, 0x23, 0x2b),
         text_dim: Color32::from_rgb(0x47, 0x50, 0x5c),
         text_faint: Color32::from_rgb(0x62, 0x6a, 0x76),
         icon: Color32::from_rgb(0x34, 0x3c, 0x48),
-        icon_accent: Color32::from_rgb(0x1b, 0x6f, 0xd6),
-        icon_point: Color32::from_rgb(0xd3, 0x5a, 0x1c),
+        icon_accent: Color32::from_rgb(0x18, 0x5a, 0xa7),
+        icon_point: Color32::from_rgb(0x98, 0x3d, 0x12),
         accent: Color32::from_rgb(0x2f, 0x7c, 0xf6),
+        accent_text: Color32::from_rgb(0x19, 0x50, 0x97),
         cmd_bg: Color32::from_rgba_unmultiplied_const(0xf9, 0xfa, 0xfb, 0xf0),
-        toggle_on: Color32::from_rgb(0x2f, 0x7c, 0xf6),
+        toggle_on: Color32::from_rgb(0x15, 0x4b, 0x96),
         field: Color32::from_rgb(0xff, 0xff, 0xff),
         select_bg: Color32::from_rgb(0xb6, 0xd3, 0xfb),
         cmd_history: Color32::from_rgba_unmultiplied_const(0xf0, 0xf2, 0xf5, 0xdc),
@@ -306,6 +329,24 @@ pub fn luminance(c: Color32) -> f32 {
 fn mix(a: Color32, b: Color32, f: f32) -> Color32 {
     let m = |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * f).round().clamp(0.0, 255.0) as u8;
     Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
+}
+
+// All sizes are in egui points and follow the effective viewport scale.
+pub(crate) const CORNER: egui::CornerRadius = egui::CornerRadius::same(1);
+pub(crate) const TOOL_BUTTON: f32 = 24.0;
+pub(crate) const TOOL_GLYPH: f32 = 18.0;
+pub(crate) const TOOL_GAP: f32 = 4.0;
+pub(crate) const TOOL_GROUP_GAP: f32 = 12.0;
+pub(crate) const TOOL_ROW: f32 = 30.0;
+pub(crate) const TOOL_MORE: f32 = 28.0;
+pub(crate) const CHROME_INSET: f32 = 8.0;
+pub(crate) const STATUS_BUTTON: f32 = 20.0;
+pub(crate) const STATUS_GLYPH: f32 = 15.0;
+pub(crate) const ICON_INSET_RATIO: f32 = 0.08;
+pub(crate) const DISABLED_OPACITY: f32 = 0.48;
+
+pub(crate) fn separator(painter: &egui::Painter, row: egui::Rect, y: f32, color: Color32) {
+    painter.hline(row.x_range(), painter.round_to_pixel_center(y), egui::Stroke::new(1.0, color));
 }
 
 pub fn small() -> FontId {
@@ -1308,6 +1349,9 @@ fn visuals(theme: Theme) -> Visuals {
     v.extreme_bg_color = t.field;
     v.faint_bg_color = t.chrome_dark;
     v.override_text_color = Some(t.text);
+    v.weak_text_color = Some(t.text_faint);
+    v.hyperlink_color = t.accent_text;
+    v.disabled_alpha = DISABLED_OPACITY;
     v.widgets.noninteractive.bg_fill = t.panel;
     v.widgets.noninteractive.fg_stroke.color = t.text;
     v.widgets.noninteractive.bg_stroke.color = t.border;
@@ -1316,14 +1360,23 @@ fn visuals(theme: Theme) -> Visuals {
     v.widgets.inactive.fg_stroke.color = t.text;
     v.widgets.hovered.bg_fill = t.control_hover;
     v.widgets.hovered.weak_bg_fill = t.control_hover;
-    v.widgets.active.bg_fill = t.accent;
-    v.widgets.active.weak_bg_fill = t.accent;
+    v.widgets.active.bg_fill = t.control_pressed;
+    v.widgets.active.weak_bg_fill = t.control_pressed;
+    v.widgets.open.bg_fill = t.control_selected;
+    v.widgets.open.weak_bg_fill = t.control_selected;
+    for widget in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        widget.corner_radius = CORNER;
+        widget.fg_stroke.color = t.text;
+        widget.bg_stroke = egui::Stroke::new(1.0, t.border);
+    }
+    v.widgets.active.bg_stroke = egui::Stroke::new(1.5, t.focus);
     v.selection.bg_fill = t.select_bg;
+    v.selection.stroke.color = t.focus;
     v.window_stroke = egui::Stroke::new(1.0, t.border);
     let shadow = Color32::from_black_alpha(if theme == Theme::Dark { 90 } else { 40 });
-    v.popup_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: shadow };
-    v.window_corner_radius = egui::CornerRadius::same(6);
-    v.menu_corner_radius = egui::CornerRadius::same(5);
+    v.popup_shadow = egui::epaint::Shadow { offset: [0, 2], blur: 6, spread: 0, color: shadow };
+    v.window_corner_radius = egui::CornerRadius::same(2);
+    v.menu_corner_radius = CORNER;
     v
 }
 
@@ -1339,7 +1392,7 @@ pub fn apply(ctx: &egui::Context, theme: Theme, follow_system: bool) {
     ctx.set_theme(if follow_system { egui::ThemePreference::System } else { egui::ThemePreference::from(theme) });
     ctx.all_styles_mut(|s| {
         s.spacing.item_spacing = egui::vec2(6.0, 4.0);
-        s.spacing.button_padding = egui::vec2(6.0, 3.0);
+        s.spacing.button_padding = egui::vec2(4.0, 2.0);
         s.spacing.interact_size.y = 20.0;
         s.text_styles.insert(egui::TextStyle::Body, body());
         s.text_styles.insert(egui::TextStyle::Button, body());
@@ -1350,7 +1403,33 @@ pub fn apply(ctx: &egui::Context, theme: Theme, follow_system: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::Scripts;
+    use super::{Scripts, Tokens};
+
+    #[test]
+    fn classic_controls_keep_readable_labels_glyphs_and_focus_in_both_themes() {
+        fn contrast(a: egui::Color32, b: egui::Color32) -> f32 {
+            let luminance = |color: egui::Color32| {
+                let linear = |channel: u8| {
+                    let value = f32::from(channel) / 255.0;
+                    if value <= 0.04045 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
+                };
+                0.2126 * linear(color.r()) + 0.7152 * linear(color.g()) + 0.0722 * linear(color.b())
+            };
+            let (a, b) = (luminance(a), luminance(b));
+            (a.max(b) + 0.05) / (a.min(b) + 0.05)
+        }
+
+        for t in [Tokens::DARK, Tokens::LIGHT] {
+            let backgrounds = [t.menu_bar, t.toolbar, t.status_bar, t.control_hover, t.control_pressed, t.control_selected, t.action_fill];
+            for background in backgrounds {
+                assert!(contrast(t.text, background) >= 4.5, "label on {background:?}");
+                assert!(contrast(t.focus, background) >= 3.0, "focus on {background:?}");
+                assert!(contrast(t.icon, background) >= 3.0, "glyph on {background:?}");
+                assert!(contrast(t.icon_accent, background) >= 3.0, "blue glyph on {background:?}");
+                assert!(contrast(t.icon_point, background) >= 3.0, "picked point on {background:?}");
+            }
+        }
+    }
 
     /// An empty font file found first doesn't hide a readable one after it: the CJK, Arabic and
     /// Japanese fonts are kept only when [`super::read_capped`] can take them.

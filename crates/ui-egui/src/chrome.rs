@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::CadApp;
 use crate::icons::{self, Icon};
-use crate::theme::Tokens;
+use crate::theme::{self, Tokens};
 
 pub mod annoscale;
 
@@ -47,9 +47,6 @@ const MAC_TITLE_BAR: f32 = 28.0;
 /// Height of the framework's title bar where it carries the window buttons (GNOME on Wayland, [`crate::title_bar`]):
 /// the framework theme's `size.bar.title`.
 const INTEGRATED_TITLE_BAR: f32 = 38.0;
-/// The width of the toolbar's More button.
-const MORE_WIDTH: f32 = 30.0;
-
 /// Title row (with the integrated macOS title bar, or the framework's title bar with the window buttons where the
 /// desktop leaves the frame to the app) and the Tool Bar.
 pub fn title_and_toolbar(app: &mut CadApp, ui: &mut egui::Ui) {
@@ -63,7 +60,7 @@ pub fn title_and_toolbar(app: &mut CadApp, ui: &mut egui::Ui) {
         (true, false) if fullscreen => 0.0,
         (true, false) => INTEGRATED_TITLE_BAR,
     };
-    let tb_h = if app.ui.show_toolbar { 34.0 } else { 0.0 };
+    let tb_h = if app.ui.show_toolbar { theme::TOOL_ROW } else { 0.0 };
     egui::Panel::top("cc_title_toolbar").exact_size(title_h + tb_h).frame(egui::Frame::NONE.fill(t.chrome)).show(ui, |ui| {
         let r = ui.max_rect();
         if title_h > 0.0 {
@@ -82,25 +79,31 @@ pub fn title_and_toolbar(app: &mut CadApp, ui: &mut egui::Ui) {
         }
         if tb_h > 0.0 {
             let row = Rect::from_min_size(pos2(r.left(), r.top() + title_h), vec2(r.width(), tb_h));
-            let mut x = r.left() + if app.integrated_titlebar && mac { 120.0 } else { 12.0 };
-            let size = 26.0;
+            ui.painter().rect_filled(row, 0.0, t.toolbar);
+            theme::separator(ui.painter(), row, row.bottom() - 0.5, t.border);
+            let mut x = r.left() + if app.integrated_titlebar && mac { 120.0 } else { theme::CHROME_INSET };
+            let size = theme::TOOL_BUTTON;
+            let step = size + theme::TOOL_GAP;
+            let group_spacing = theme::TOOL_GAP + theme::TOOL_GROUP_GAP;
             let mut clicked = None;
-            let widths: Vec<_> = TOOLBAR.iter().map(|group| group.len() as f32 * (size + 6.0) - 6.0).collect();
-            let available = (row.right() - 12.0 - x).max(0.0);
+            let widths: Vec<_> = TOOLBAR.iter().map(|group| group.len() as f32 * step - theme::TOOL_GAP).collect();
+            let available = (row.right() - theme::CHROME_INSET - x).max(0.0);
             let items: Vec<_> = widths.iter().enumerate().map(|(i, w)| FitItem::new(*w, i as u16, FitKeep::Free)).collect();
-            let fit = craft_behavior::fit::fit_items(&items, available, 24.0, 24.0, MORE_WIDTH);
-            if !fit.overflow.is_empty() && available < MORE_WIDTH {
+            let fit = craft_behavior::fit::fit_items(&items, available, group_spacing, group_spacing, theme::TOOL_MORE);
+            if !fit.overflow.is_empty() && available < theme::TOOL_MORE {
                 // Very small windows still expose the complete command row by scrolling.
                 ui.scope_builder(egui::UiBuilder::new().max_rect(row.shrink2(vec2(4.0, 0.0))), |ui| {
                     egui::ScrollArea::horizontal().id_salt("toolbar_small").show(ui, |ui| {
                         ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = theme::TOOL_GAP;
                             for group in TOOLBAR {
                                 for (icon, cmd, tip, _) in *group {
-                                    if icons::button(ui, *icon, size, tip, false).clicked() {
+                                    let (_, response) = ui.allocate_exact_size(vec2(size, size), Sense::click());
+                                    if toolbar_button(ui, response, *icon, tip).clicked() {
                                         clicked = Some(*cmd);
                                     }
                                 }
-                                ui.add_space(18.0);
+                                ui.add_space(theme::TOOL_GROUP_GAP);
                             }
                         });
                     });
@@ -110,33 +113,30 @@ pub fn title_and_toolbar(app: &mut CadApp, ui: &mut egui::Ui) {
                 }
                 return;
             }
-            for index in &fit.shown {
+            for (position, index) in fit.shown.iter().enumerate() {
                 let Some(group) = TOOLBAR.get(*index) else { continue };
+                if position > 0 {
+                    let separator = x - group_spacing / 2.0;
+                    ui.painter().vline(separator, row.y_range().shrink(6.0), Stroke::new(1.0, t.border));
+                }
                 for (icon, cmd, label, shortcut) in group.iter() {
                     let br = Rect::from_min_size(pos2(x, row.center().y - size / 2.0), vec2(size, size));
                     let resp = ui.interact(br, ui.scope_id().with(("tb", *cmd)), Sense::click());
-                    if resp.hovered() {
-                        ui.painter().rect_filled(br, 3.0, t.control_hover.gamma_multiply(0.6));
-                    }
-                    icons::paint(ui.painter(), br.shrink(4.0), *icon, false);
                     let tip = match shortcut {
                         Some(sc) => format!("{} ({})", crate::i18n::t(label), crate::menus::shortcut_label(sc, mac)),
                         None => crate::i18n::t(label).to_string(),
                     };
-                    icons::describe_control(ui, &resp, &tip, None, false);
-                    if resp.on_hover_text(tip).clicked() {
+                    if toolbar_button(ui, resp, *icon, &tip).clicked() {
                         clicked = Some(*cmd);
                     }
-                    x += size + 6.0;
+                    x += step;
                 }
-                x += 18.0;
+                x += theme::TOOL_GROUP_GAP;
             }
             if !fit.overflow.is_empty() {
-                let br = Rect::from_min_size(pos2(x, row.center().y - size / 2.0), vec2(MORE_WIDTH, size));
+                let br = Rect::from_min_size(pos2(x, row.center().y - size / 2.0), vec2(theme::TOOL_MORE, size));
                 let response = ui.interact(br, ui.scope_id().with("toolbar_more"), Sense::click());
-                if response.hovered() {
-                    ui.painter().rect_filled(br, 3.0, t.control_hover.gamma_multiply(0.6));
-                }
+                icons::control_surface(ui.painter(), &response, false);
                 for offset in [-5.0, 0.0, 5.0] {
                     ui.painter().circle_filled(br.center() + vec2(offset, 0.0), 1.5, t.text);
                 }
@@ -164,6 +164,13 @@ pub fn title_and_toolbar(app: &mut CadApp, ui: &mut egui::Ui) {
             }
         }
     });
+}
+
+fn toolbar_button(ui: &egui::Ui, response: egui::Response, icon: Icon, label: &str) -> egui::Response {
+    icons::control_surface(ui.painter(), &response, false);
+    icons::paint_in_control(ui.painter(), &response, icon, theme::TOOL_GLYPH);
+    icons::describe_control(ui, &response, label, None, false);
+    response.on_hover_text(crate::i18n::t(label))
 }
 
 /// File tabs: switcher, "+", Start, open drawings.
@@ -290,29 +297,14 @@ fn visible_tabs(widths: &[f32], active: Option<usize>, room: f32) -> std::ops::R
     start..active + 1
 }
 
-fn draw_status_toggles(
-    app: &mut CadApp,
-    ui: &mut egui::Ui,
-    painter: &egui::Painter,
-    t: Tokens,
-    toggles: &[(Icon, bool, &str, &str)],
-    layout: (Rect, f32, f32),
-) {
+fn draw_status_toggles(app: &mut CadApp, ui: &mut egui::Ui, painter: &egui::Painter, toggles: &[(Icon, bool, &str, &str)], layout: (Rect, f32, f32)) {
     let (rect, mut rx, size) = layout;
     let mut toggle_cmd = None;
     for &(icon, on, cmd, tip) in toggles {
         let br = Rect::from_min_size(pos2(rx, rect.center().y - size / 2.0), vec2(size, size));
         let resp = ui.interact(br, ui.scope_id().with(("tg", tip)), Sense::click());
-        if on {
-            painter.rect_filled(br, 3.0, t.toggle_on.gamma_multiply(0.35));
-        } else if resp.hovered() {
-            painter.rect_filled(br, 3.0, t.control_hover.gamma_multiply(0.5));
-        }
-        icons::paint(painter, br.shrink(2.5), icon, false);
-        if on {
-            // Re-tint the icon blue-ish by an underline.
-            painter.hline(br.x_range().shrink(4.0), br.bottom() - 1.0, Stroke::new(1.5, t.toggle_on));
-        }
+        icons::control_surface(painter, &resp, on);
+        icons::paint_in_control(painter, &resp, icon, theme::STATUS_GLYPH);
         icons::describe_control(ui, &resp, tip, Some(on), false);
         if resp.on_hover_text(crate::i18n::t(tip)).clicked() {
             toggle_cmd = Some(cmd);
@@ -331,9 +323,10 @@ fn draw_status_toggles(
 /// Coordinates and drafting toggles remain on the right.
 pub fn status_bar(app: &mut CadApp, ui: &mut egui::Ui) {
     let t = Tokens::get();
-    egui::Panel::bottom("cc_status").exact_size(26.0).frame(egui::Frame::NONE.fill(t.chrome)).show(ui, |ui| {
+    egui::Panel::bottom("cc_status").exact_size(26.0).frame(egui::Frame::NONE.fill(t.status_bar)).show(ui, |ui| {
         let r = ui.max_rect();
         let p = ui.painter().clone();
+        theme::separator(&p, r, r.top() + 0.5, t.border);
         let mut x = r.left() + 8.0;
         // Clear the status message on time even when no input arrives (the app only repaints on input).
         if let Some((_, at)) = &app.status
@@ -379,7 +372,7 @@ pub fn status_bar(app: &mut CadApp, ui: &mut egui::Ui) {
             (Icon::Workspace, false, "ui.noop", "Workspace Switching"),
             (Icon::Gear, false, "ui.dialog.dsettings", "Drafting Settings"),
         ];
-        let size = 20.0;
+        let size = theme::STATUS_BUTTON;
         let rx = r.right() - 8.0 - toggles.len() as f32 * (size + 4.0);
         // Coordinates, in the current UCS.
         let coord = app.canvas.cursor.map(|c| {
@@ -401,7 +394,8 @@ pub fn status_bar(app: &mut CadApp, ui: &mut egui::Ui) {
             let label = if model { "MODEL" } else { "PAPER" };
             let br = Rect::from_min_max(pos2(rx - 60.0, r.center().y - 9.0), pos2(rx - 6.0, r.center().y + 9.0));
             let resp = ui.interact(br, ui.scope_id().with("mspace_toggle"), Sense::click());
-            p.rect_filled(br, 3.0, if resp.hovered() { t.control_hover } else { t.toggle_on.gamma_multiply(0.25) });
+            p.rect_filled(br, theme::CORNER, t.control);
+            icons::control_surface(&p, &resp, model);
             p.text(br.center(), egui::Align2::CENTER_CENTER, crate::i18n::t(label), crate::theme::small(), t.text);
             icons::describe_control(ui, &resp, label, None, false);
             if resp.on_hover_text(crate::tl!("Switch between model space in a viewport and paper space")).clicked() {
@@ -524,7 +518,7 @@ pub fn status_bar(app: &mut CadApp, ui: &mut egui::Ui) {
                 ui.interact(rect, ui.scope_id().with("status_readout"), Sense::hover()).on_hover_text(text);
             }
         }
-        draw_status_toggles(app, ui, &p, t, &toggles, (r, rx, size));
+        draw_status_toggles(app, ui, &p, &toggles, (r, rx, size));
     });
 }
 

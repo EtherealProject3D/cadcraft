@@ -5,7 +5,7 @@
 
 use egui::{Color32, Painter, Pos2, Rect, Stroke, pos2};
 
-use crate::theme::Tokens;
+use crate::theme::{self, Tokens};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Icon {
@@ -243,7 +243,7 @@ impl Pen<'_> {
 /// Paint `icon` into `rect` (square), with `dim` for disabled.
 pub fn paint(p: &Painter, rect: Rect, icon: Icon, dim: bool) {
     let t = Tokens::get();
-    let alpha = |c: Color32| if dim { c.gamma_multiply(0.4) } else { c };
+    let alpha = |c: Color32| if dim { c.gamma_multiply(theme::DISABLED_OPACITY) } else { c };
     let pen = Pen { p, r: rect, w: (rect.width() / 16.0).clamp(1.0, 1.6), base: alpha(t.icon), acc: alpha(t.icon_accent), pt: alpha(t.icon_point) };
     let (b, a) = (pen.base, pen.acc);
     paint_file_view(&pen, icon, b, a, dim);
@@ -1145,33 +1145,37 @@ pub fn button(ui: &mut egui::Ui, icon: Icon, size: f32, tooltip: &str, selected:
     button_bare(ui, icon, size, tooltip, selected).on_hover_text(crate::i18n::t(tooltip))
 }
 
-/// [`button`] without its hover text, for callers that show a richer tooltip of their own. CADCraft paints the
-/// button in its own colours: transparent, the hover tint, the active-tab fill while selected, and an accent ring
-/// inside it while it has keyboard focus.
+/// [`button`] without its hover text, for callers that show a richer tooltip of their own.
 pub fn button_bare(ui: &mut egui::Ui, icon: Icon, size: f32, tooltip: &str, selected: bool) -> egui::Response {
-    const RADIUS: egui::CornerRadius = egui::CornerRadius::same(3);
-    let t = Tokens::get();
-    let label = crate::i18n::t(tooltip);
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, label));
-    let fill = if selected {
-        t.tab_active
-    } else if resp.hovered() {
-        t.control_hover.gamma_multiply(0.6)
-    } else {
-        Color32::TRANSPARENT
+    control_surface(ui.painter(), &resp, selected);
+    paint(ui.painter(), rect.shrink(size * theme::ICON_INSET_RATIO), icon, !resp.enabled());
+    describe_control(ui, &resp, tooltip, Some(selected), false);
+    resp
+}
+
+/// Paint the states shared by tool and drafting buttons. The underline marks selection by shape.
+pub(crate) fn control_surface(painter: &Painter, response: &egui::Response, selected: bool) {
+    let t = Tokens::get();
+    let rect = response.rect;
+    let fill = match (response.enabled(), response.is_pointer_button_down_on(), selected, response.hovered()) {
+        (true, true, _, _) | (true, false, true, true) => t.control_pressed,
+        (_, _, true, _) => t.control_selected,
+        (true, false, false, true) => t.control_hover,
+        _ => Color32::TRANSPARENT,
     };
     if fill != Color32::TRANSPARENT {
-        ui.painter().rect_filled(rect, RADIUS, fill);
+        painter.rect_filled(rect, theme::CORNER, fill);
     }
-    // A single tint would erase the blue geometry and orange picked points: the original painter keeps its own
-    // colours and its explicit dimming.
-    paint(ui.painter(), rect.shrink(size * 0.08), icon, !ui.is_enabled());
-    if resp.has_focus() && size > 4.0 {
-        ui.painter().rect_stroke(rect.shrink(2.0), RADIUS, Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
+    if selected && rect.width() > 8.0 {
+        let ink = if response.enabled() { t.toggle_on } else { t.toggle_on.gamma_multiply(theme::DISABLED_OPACITY) };
+        painter.hline(rect.x_range().shrink(4.0), rect.bottom() - 2.0, Stroke::new(1.5, ink));
     }
-    crate::control::record_widget(ui, &resp, tooltip, "button", Some(selected));
-    resp
+}
+
+pub(crate) fn paint_in_control(painter: &Painter, response: &egui::Response, icon: Icon, size: f32) {
+    let rect = Rect::from_center_size(response.rect.center(), egui::vec2(size, size));
+    paint(painter, rect, icon, !response.enabled());
 }
 
 /// Labels and focus outlines for controls whose existing geometry is painted by the app.
@@ -1195,7 +1199,7 @@ pub fn describe_control(ui: &egui::Ui, response: &egui::Response, label: &str, s
         // Keyboard focus still shows its outline below when the tab gets it another way.
     }
     if response.has_focus() && response.rect.width() > 4.0 && response.rect.height() > 4.0 {
-        ui.painter().rect_stroke(response.rect.shrink(2.0), 2.0, Stroke::new(1.0, Tokens::get().accent), egui::StrokeKind::Inside);
+        ui.painter().rect_stroke(response.rect.shrink(1.0), theme::CORNER, Stroke::new(1.5, Tokens::get().focus), egui::StrokeKind::Inside);
     }
     crate::control::record_widget(ui, response, label, if tab { "tab" } else { "button" }, selected);
 }
