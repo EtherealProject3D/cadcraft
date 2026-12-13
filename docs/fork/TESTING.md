@@ -1,0 +1,56 @@
+# CC-000 baseline verification
+
+## Source and environment
+
+| Item | Observed |
+| --- | --- |
+| Baseline | CADCraft 0.22.0, `8273ef22d6170d81c2aeec8bcf5d53d9f8c02ff0` |
+| Windows | Windows 11 Pro 26H2, build 26300.10251 |
+| Rust | Stable `rustc 1.99.0 (b940084d7)`, Cargo 1.99.0, host/target `x86_64-pc-windows-msvc`. The workspace declares Rust 1.95. |
+| Native build tools | Visual Studio 2022 Community, MSVC 14.44.35207, `cl.exe` 19.44.35229, linker 14.44.35229, Windows SDK 10.0.26100.0 |
+| Toolchain smoke | A standalone Rust hello-world compiled for `x86_64-pc-windows-msvc`, linked and ran with exit code 0. |
+| Optional fonts | `CRAFT_FONTS_DIR` was unset. The optional embedded Craft font pack requires separate coverage, especially on the web where OS fonts are unavailable. |
+| WASM target at entry | `wasm32-unknown-unknown` was absent from the active toolchain. |
+
+## Baseline commands
+
+Run from the unchanged source checkout and capture the exit status for each command. `cargo xtask ci` is fail-fast (formatting, Clippy, tests, i18n, assets, layers and WASM). A failure in its runner or an early stage gives no result for the later stages.
+
+| Command | Outcome |
+| --- | --- |
+| `cargo build --locked --release -p cadcraft` | Passed on the detached baseline using the short drive path. Exit 0, release profile in 5m 22s. |
+| `cargo test --locked --workspace` | Passed on the detached baseline. Exit 0. The 118 test summaries total 6,485 passed, 0 failed, 24 ignored, and 0 filtered out. The test profile compiled in 8m 45s. |
+| `cargo xtask ci` | Initial short-path run exited 1 at the nested test build with Windows error 5 because Cargo tried to replace the running `xtask.exe`. The final retry with a copied runner passed format, workspace Clippy, tests, i18n, assets and layers. It exited 1 at WASM because the host lacks `wasm32-unknown-unknown` standard libraries (E0463). |
+| `cargo fmt --all -- --check` | Passed in the initial feature checkout, whose only difference from the baseline was the fork roadmap. |
+
+The initial release build, workspace test and CI commands each exited 101 before compilation. Cargo's Git checkout exceeded the Windows path limit inside a nested `craft-libs` test fixture. The retry mapped a temporary drive to the working directory and used it for the checkout, `CARGO_HOME`, and the target directory. The five Git dependencies were verified at their lockfile revisions, and downloaded registry archives were checked against their locked SHA-256 values.
+
+For the Windows CI runner retry, the compiled `xtask.exe` was copied outside Cargo's target directory and that copy ran the same `ci` subcommand on the detached baseline. Cargo could then rebuild its original executable. The first copied-runner attempt hit a loopback timeout in `mcp_connect::connect_with_address_routes_to_that_endpoint`. The test passed in the independent locked workspace run and in the final CI retry with `RUST_TEST_THREADS=4`. The recovered CI run verified all 34 attributed asset files, 14 crates with zero layer violations, and the translation-gap report. That report is diagnostic and uses English fallback for missing translations. WASM compilation and browser runtime coverage remain pending on a host with the target installed.
+
+## Desktop smoke matrix
+
+Set `CADCRAFT_CONFIG_DIR` to a new disposable directory, then launch the built executable with `--sample`. For programmatic checks, configure the optional loopback control port and use the documented session-token flow. Keep screenshots and geometry evidence together with visible controls and focused elements. See the [control protocol](../control-protocol.md).
+
+| Scenario | Check |
+| --- | --- |
+| Startup and baseline layout | Capture the sample in the default workspace. Record window and canvas dimensions, visible surfaces and the keyboard focus. Confirm the menu, toolbars, drawing tabs, Properties, Layers, command history, Model/layout tabs and status toggles are reachable. |
+| 150% and ultrawide | Record actual Windows DPI and app interface scale separately. At 150% OS scaling and an actual ultrawide client area, check title controls, tab overflow, clickable hit targets, menu popups and canvas-coordinate alignment. An interface zoom setting of 1.5 exercises UI scaling only. |
+| Draw, select, snap and undo | Draw a line with the command prompt and a shape with a tool button. Select an entity through the canvas, acquire an endpoint snap, then undo/redo an edit. Compare drawing entities, selection and snapped point against expected geometry. |
+| Layers and Properties | Create and switch to a test layer. Change its visibility or color and inspect a selected entity's properties. Confirm undo and that UI edits use the same command path as automation. |
+| Drawing and layout tabs | Open a second disposable drawing, switch drawing tabs, and switch Model/layout. Close a dirty document and verify the save prompt and Cancel route. |
+| Save and reopen | Save to a new disposable DXF or DWG path. Reopen it and compare supported entities, layers and drawing layout. Check any loss warning or `notSaved` result before accepting the output. Use copies of fixtures because unsupported entity types can be dropped on save. |
+| Restore a workspace | Resize history and dock/float Properties, restart with the same isolated config, and verify restored preferences, keyboard focus and reset behavior. |
+
+The Windows release executable presented the stock Bracket sample on the GPU canvas. Captures measured 2000 × 1250 by default and 2250 × 813 at a wide aspect ratio. The second run used 120 native DPI (125%) with 1.2× application zoom for effective 150% UI scaling. Both captures had 163 observed controls. The wide capture showed the existing toolbar, menu, drawing tabs, Tool Sets, Layers, Properties, canvas, floating command bar, layout tabs and status controls. The control run confirmed command-line drawing, canvas selection, endpoint snap, undo and redo on a disposable drawing.
+
+The same desktop smoke run verified the current test layer and changed its color to Blue. A paper layout tab changed the active space, and clicking the Bracket drawing tab switched back to the sample. The Layers menu action opened the separate manager, whose wide capture had 212 observed controls. Both the disposable DXF and DWG were saved, closed, and reopened from disk. Each reopened with one entity, the same drawing extents and layout names, and the same Blue QA layer as the current layer. The reopened drawing tab was present. These fixtures cover the supported line/layer/layout path. The existing I/O suite documents broader format limitations.
+
+The native workspace restored five history rows and a floating Properties panel after exit and restart using the same isolated profile. Reset redocked the panel. These settings were changed through the Options and dock commands. Screen-reader operation, physical 150% OS scaling across monitors, and native drag/resize gestures remain outside the desktop smoke results.
+
+Headless engine and UI harness tests complement the desktop matrix. Native secondary windows, per-monitor DPI, graphics drivers and file dialogs require runtime coverage. Browser persistence, formatting of non-Latin UI text, and platform-specific host paths require their respective environments.
+
+## Existing regression coverage to carry forward
+
+- The [UI integration harness](../../crates/ui-egui/tests/it/main.rs) groups chrome geometry, menu and toolbar visibility, drawing-tab keys, status toggles, docking workflows, floating-window focus, command input, snap cycling and property editing checks.
+- The [I/O integration suite](../../crates/io/tests/it/main.rs) contains DXF/DWG round-trip checks and existing ignored cases documenting format limitations. The [save-loss regressions](../../crates/ui-egui/tests/save_loss.rs) exercise the user-facing warnings.
+- [Native workspace tests](../../apps/cadcraft/src/workspace.rs) cover persistence and fallback. [Browser layout tests](../../apps/cadcraft-web/src/panel_layout.rs) cover its separate layout representation. Keep browser runtime checks distinct from host-side Rust tests.
