@@ -54,6 +54,7 @@ impl ThemePref {
 thread_local! {
     /// The theme in use on the UI thread (set by [`set_active`] each frame).
     static ACTIVE: Cell<Theme> = const { Cell::new(Theme::Dark) };
+    static CLASSIC: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The theme [`Tokens::get`] returns colours for.
@@ -63,6 +64,10 @@ pub fn active() -> Theme {
 
 pub fn set_active(theme: Theme) {
     ACTIVE.with(|a| a.set(theme));
+}
+
+pub(crate) fn set_classic(active: bool) {
+    CLASSIC.with(|style| style.set(active));
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -242,7 +247,26 @@ impl Tokens {
 
     /// The palette of the theme in use, with the user's drawing-area colours ([`set_canvas`]).
     pub fn get() -> Tokens {
-        CANVAS.with(Cell::get).over(Tokens::of(active()))
+        CANVAS.with(Cell::get).over(Tokens::appearance(active()))
+    }
+
+    fn appearance(theme: Theme) -> Tokens {
+        let tokens = Tokens::of(theme);
+        if theme == Theme::Dark && CLASSIC.with(Cell::get) {
+            Tokens {
+                menu_bar: Color32::from_gray(0x4a),
+                toolbar: Color32::from_gray(0x5c),
+                chrome_dark: Color32::from_gray(0x38),
+                status_bar: Color32::from_gray(0x38),
+                canvas: Color32::from_rgb(0x21, 0x28, 0x30),
+                border: Color32::from_gray(0x39),
+                control_hover: Color32::from_gray(0x6c),
+                icon_accent: Color32::from_rgb(0xaf, 0xcb, 0xe0),
+                ..tokens
+            }
+        } else {
+            tokens
+        }
     }
 
     /// These tokens with `bg` as the model-space background: the grid, axes, crosshair and the
@@ -1339,7 +1363,7 @@ fn any_script(faces: &[cadcraft_fonts::CraftFont], script: &str) -> bool {
 
 /// egui's visuals for `theme`, from its tokens.
 fn visuals(theme: Theme) -> Visuals {
-    let t = Tokens::of(theme);
+    let t = Tokens::appearance(theme);
     let mut v = match theme {
         Theme::Dark => Visuals::dark(),
         Theme::Light => Visuals::light(),

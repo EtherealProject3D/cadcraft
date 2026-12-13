@@ -1,5 +1,13 @@
 # Modern Classic status
 
+## CC-002 Classic Workspace Recreation
+
+- **Review branch** · `feature/cc-002-classic-workspace`, based on CC-001 at `a915b5ca3fcae12aff364b2fbdff94e85f6e4a83`.
+- **Review state** · The project owner accepted CC-001's technical results and rejected its visual direction. The supplied AutoCAD 2016 Classic reference now governs desktop layout. CC-002 is for visual review before integration.
+- **Scope** · Traditional menus, drawing tabs, two top toolbar rows, Draw and Modify edge bars, a 2D default canvas, docked command line, and Model/Layout and drafting status controls. Routine layer and object property changes are available directly from the top bar.
+- **Verification** · Windows release and reference-size desktop captures, 6,490 passing regressions, formatting, Clippy, architecture, assets, parity, and the WASM target check.
+- **Review material** · [Layout specification](CC-002-LAYOUT.md), [handoff](HANDOFFS.md#cc-002-classic-workspace-recreation), [decisions](DECISIONS.md#cc-002-classic-workspace-recreation), and [verification](TESTING.md#cc-002-classic-workspace-recreation).
+
 ## CC-001 Visual Foundation
 
 - **Review branch** · `feature/cc-001-visual-foundation`

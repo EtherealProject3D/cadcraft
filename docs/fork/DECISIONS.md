@@ -1,5 +1,11 @@
 # Modern Classic architecture and decisions
 
+## CC-002 Classic Workspace Recreation
+
+- **D-009 · Desktop layout.** Use the owner's AutoCAD 2016 Classic screenshot for workspace order, proportions and dark surface colors. Use Windows native title chrome, CADCraft branding, and the existing CADCraft glyphs. The viewport uses the 2D top view at startup, with the ViewCube and its WCS badge hidden. A fresh blank startup hides the drawing grid. Existing files and templates keep their own settings.
+- **D-010 · Layer and property controls.** The top bar uses the existing layer, layer-state, entity property, default property and style commands. Selection in the viewport determines whether a property change updates an entity or a drawing default. Controls expose their purpose and current value to assistive technology.
+- **D-011 · Command-line placement and persistence.** The desktop opts into the Classic composition after restoring its saved workspace. On migration it closes large side docks, hides the ViewCube and changes the original default history height to two lines. The command line uses the existing prompt, focus and completion paths. The desktop saves its workspace preset in the profile. The web host retains its previous topology.
+
 ## CC-001 visual foundation
 
 - **D-005 · Palette.** The dark semantic tokens use `#1E272F` for default model space, `#303030` for the menu, `#484848` for the toolbar, `#383838` for the status bar, `#606060` for borders and separators, `#E0E0E0` for primary text, and `#4A90D9` for the base accent. Other chrome surfaces use related neutral grays. The light chrome keeps its own light palette. Both interface themes share the model-space default, and the existing Options overrides for model, paper, selection, and snap-marker size take precedence. [Theme tokens](../../crates/ui-egui/src/theme.rs)

@@ -1,5 +1,25 @@
 # Modern Classic verification
 
+## CC-002 Classic Workspace Recreation
+
+The comparison uses a fresh Windows profile and a blank 2D drawing to match the reference. The 1366 × 702 capture covers the CADCraft client area at 120 native DPI (125%) and 1.0× application zoom. The reference's Windows frame and desktop taskbar are outside that measurement. The second capture opens the same drawing's Layers dropdown after adding two test layers. The package includes both screenshots, 105 application controls, and 137 native UI Automation nodes.
+
+The first desktop capture exposed a clipped Styles selector and the visible default grid. The second iteration compressed the Styles row and hid the grid for a new, untemplated startup drawing. The final comparison checks that the visible bounds of the last selector fit, the large side docks and ViewCube are hidden, and Layers, Properties, Styles, and the command line expose their labels. See [remaining visual differences](CC-002-LAYOUT.md#differences-for-review).
+
+Focused egui tests exercise tab and toolbar placement, the Parametric menu, command entry and history, current layer changes, layer visibility/freeze/lock and layer state restoration, property defaults and a selected-entity color change, and all four Styles selectors. The ViewCube check covers its hidden default and the existing explicit toggle. Windows captures and automated tests supplement the owner's live inspection.
+
+The initial full run exposed three ViewCube tests affected by a shared default change. The final implementation hides the widget when the native host selects Classic. Web and library callers keep their previous default. Existing tests were kept intact.
+
+| Check | Result |
+| --- | --- |
+| Windows release | `cargo build --locked --release -p cadcraft` passed. The packaged executable matched the built binary by SHA-256 and opened a responding Windows review window. |
+| Full workspace regressions | `cargo test --locked --workspace --no-fail-fast` passed. 6,490 tests passed, none failed, and 24 existing tests were ignored across 118 targets. |
+| Focused Classic workspace tests | Four passed. |
+| Formatting and Clippy | Passed, including `--workspace --all-targets -- -D warnings`. |
+| Architecture and assets | Fourteen crates checked without layer violations. All 34 asset files have attribution. |
+| Command parity | Passed. Registry coverage stayed at 306 of 491 reference menu items. |
+| WASM | The target check passed. Native-only paths emit the existing target-specific dead-code warnings. Browser runtime is outside this verification. |
+
 ## CC-001 Visual Foundation
 
 CC-001 uses the same Windows, Rust 1.99 and MSVC host as CC-000. The active Rust toolchain now includes `wasm32-unknown-unknown`. The local build and checks use the existing short-drive mapping for Cargo's Windows path limits.

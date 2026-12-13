@@ -10,7 +10,9 @@ use crate::theme::{self, Tokens};
 
 pub mod annoscale;
 
-const TOOLBAR: &[&[(Icon, &str, &str, Option<&str>)]] = &[
+type ToolbarTool = (Icon, &'static str, &'static str, Option<&'static str>);
+
+const TOOLBAR: &[&[ToolbarTool]] = &[
     &[
         (Icon::New, "new", "New Drawing", Some("Cmd+N")),
         (Icon::Open, "open", "Open", Some("Cmd+O")),
@@ -41,134 +43,143 @@ const TOOLBAR: &[&[(Icon, &str, &str, Option<&str>)]] = &[
     &[(Icon::Help, "ui.dialog.about", "Help", None)],
 ];
 
+fn toolbar_tools(group: &'static [ToolbarTool], compact: bool) -> impl Iterator<Item = &'static ToolbarTool> {
+    group.iter().filter(move |(_, command, _, _)| !compact || *command != "3dorbit")
+}
+
 /// Height of the macOS integrated title row (#161): the standard 28 pt title-bar band AppKit centres the traffic
 /// lights in.
 const MAC_TITLE_BAR: f32 = 28.0;
 /// Height of the framework's title bar where it carries the window buttons (GNOME on Wayland, [`crate::title_bar`]):
 /// the framework theme's `size.bar.title`.
 const INTEGRATED_TITLE_BAR: f32 = 38.0;
-/// Title row (with the integrated macOS title bar, or the framework's title bar with the window buttons where the
-/// desktop leaves the frame to the app) and the Tool Bar.
-pub fn title_and_toolbar(app: &mut CadApp, ui: &mut egui::Ui) {
-    let t = Tokens::get();
+/// The integrated title row, when the desktop leaves window chrome to the app.
+pub(crate) fn title(app: &CadApp, ui: &mut egui::Ui) {
     let mac = ui.ctx().os().is_mac();
-    // In full screen the framework's bar shows no window buttons, so the row goes too; the macOS row is unchanged.
     let fullscreen = ui.ctx().input(|i| i.viewport().fullscreen.unwrap_or(false));
-    let title_h = match (app.integrated_titlebar, mac) {
-        (false, _) => 0.0,
+    let height = match (app.integrated_titlebar, mac) {
+        (false, _) => return,
         (true, true) => MAC_TITLE_BAR,
-        (true, false) if fullscreen => 0.0,
+        (true, false) if fullscreen => return,
         (true, false) => INTEGRATED_TITLE_BAR,
     };
-    let tb_h = if app.ui.show_toolbar { theme::TOOL_ROW } else { 0.0 };
-    egui::Panel::top("cc_title_toolbar").exact_size(title_h + tb_h).frame(egui::Frame::NONE.fill(t.chrome)).show(ui, |ui| {
-        let r = ui.max_rect();
-        if title_h > 0.0 {
-            // The window's title bar: its free area moves the window and follows the system's double-click setting.
-            let title = match app.session.state() {
-                Ok(st) if !app.ui.start_tab => format!("CADCraft      {}{}", st.title, if st.title.contains('.') { "" } else { ".dwg" }),
-                _ => format!("CADCraft      {}", crate::tl!("Start")),
-            };
-            let row = Rect::from_min_size(r.min, vec2(r.width(), title_h));
-            ui.scope_builder(egui::UiBuilder::new().max_rect(row), |ui| {
-                let bar = craft_ui::shell::TitleBar::new().show_titled(ui, craft_ui::shell::Title::new(title), |_, _| {}, |_, _| {});
-                if bar.close_requested {
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-                }
-            });
-        }
-        if tb_h > 0.0 {
-            let row = Rect::from_min_size(pos2(r.left(), r.top() + title_h), vec2(r.width(), tb_h));
-            ui.painter().rect_filled(row, 0.0, t.toolbar);
-            theme::separator(ui.painter(), row, row.bottom() - 0.5, t.border);
-            let mut x = r.left() + if app.integrated_titlebar && mac { 120.0 } else { theme::CHROME_INSET };
-            let size = theme::TOOL_BUTTON;
-            let step = size + theme::TOOL_GAP;
-            let group_spacing = theme::TOOL_GAP + theme::TOOL_GROUP_GAP;
-            let mut clicked = None;
-            let widths: Vec<_> = TOOLBAR.iter().map(|group| group.len() as f32 * step - theme::TOOL_GAP).collect();
-            let available = (row.right() - theme::CHROME_INSET - x).max(0.0);
-            let items: Vec<_> = widths.iter().enumerate().map(|(i, w)| FitItem::new(*w, i as u16, FitKeep::Free)).collect();
-            let fit = craft_behavior::fit::fit_items(&items, available, group_spacing, group_spacing, theme::TOOL_MORE);
-            if !fit.overflow.is_empty() && available < theme::TOOL_MORE {
-                // Very small windows still expose the complete command row by scrolling.
-                ui.scope_builder(egui::UiBuilder::new().max_rect(row.shrink2(vec2(4.0, 0.0))), |ui| {
-                    egui::ScrollArea::horizontal().id_salt("toolbar_small").show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = theme::TOOL_GAP;
-                            for group in TOOLBAR {
-                                for (icon, cmd, tip, _) in *group {
-                                    let (_, response) = ui.allocate_exact_size(vec2(size, size), Sense::click());
-                                    if toolbar_button(ui, response, *icon, tip).clicked() {
-                                        clicked = Some(*cmd);
-                                    }
-                                }
-                                ui.add_space(theme::TOOL_GROUP_GAP);
-                            }
-                        });
-                    });
-                });
-                if let Some(command) = clicked {
-                    app.start(command);
-                }
-                return;
-            }
-            for (position, index) in fit.shown.iter().enumerate() {
-                let Some(group) = TOOLBAR.get(*index) else { continue };
-                if position > 0 {
-                    let separator = x - group_spacing / 2.0;
-                    ui.painter().vline(separator, row.y_range().shrink(6.0), Stroke::new(1.0, t.border));
-                }
-                for (icon, cmd, label, shortcut) in group.iter() {
-                    let br = Rect::from_min_size(pos2(x, row.center().y - size / 2.0), vec2(size, size));
-                    let resp = ui.interact(br, ui.scope_id().with(("tb", *cmd)), Sense::click());
-                    let tip = match shortcut {
-                        Some(sc) => format!("{} ({})", crate::i18n::t(label), crate::menus::shortcut_label(sc, mac)),
-                        None => crate::i18n::t(label).to_string(),
-                    };
-                    if toolbar_button(ui, resp, *icon, &tip).clicked() {
-                        clicked = Some(*cmd);
-                    }
-                    x += step;
-                }
-                x += theme::TOOL_GROUP_GAP;
-            }
-            if !fit.overflow.is_empty() {
-                let br = Rect::from_min_size(pos2(x, row.center().y - size / 2.0), vec2(theme::TOOL_MORE, size));
-                let response = ui.interact(br, ui.scope_id().with("toolbar_more"), Sense::click());
-                icons::control_surface(ui.painter(), &response, false);
-                for offset in [-5.0, 0.0, 5.0] {
-                    ui.painter().circle_filled(br.center() + vec2(offset, 0.0), 1.5, t.text);
-                }
-                icons::describe_control(ui, &response, "More toolbar commands", None, false);
-                egui::Popup::menu(&response).show(|ui| {
-                    for (position, index) in fit.overflow.iter().enumerate() {
-                        let Some(group) = TOOLBAR.get(*index) else { continue };
-                        if position > 0 {
-                            ui.separator();
-                        }
-                        for (_, command, label, _) in *group {
-                            let response = ui.button(crate::i18n::t(label));
-                            crate::control::record_widget(ui, &response, label, "button", None);
-                            if response.clicked() {
-                                clicked = Some(*command);
-                                ui.close();
-                            }
-                        }
-                    }
-                });
-                response.on_hover_text(crate::tl!("More toolbar commands"));
-            }
-            if let Some(c) = clicked {
-                app.start(c);
-            }
+    egui::Panel::top("cc_title").exact_size(height).frame(egui::Frame::NONE.fill(Tokens::get().chrome)).show(ui, |ui| {
+        let name = match app.session.state() {
+            Ok(st) if !app.ui.start_tab => format!("CADCraft      {}{}", st.title, if st.title.contains('.') { "" } else { ".dwg" }),
+            _ => format!("CADCraft      {}", crate::tl!("Start")),
+        };
+        let bar = craft_ui::shell::TitleBar::new().show_titled(ui, craft_ui::shell::Title::new(name), |_, _| {}, |_, _| {});
+        if bar.close_requested {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
     });
 }
 
-fn toolbar_button(ui: &egui::Ui, response: egui::Response, icon: Icon, label: &str) -> egui::Response {
+/// Title and toolbar in the original workspace order.
+pub fn title_and_toolbar(app: &mut CadApp, ui: &mut egui::Ui) {
+    title(app, ui);
+    if app.ui.show_toolbar {
+        let t = Tokens::get();
+        egui::Panel::top("cc_toolbar").exact_size(theme::TOOL_ROW).frame(egui::Frame::NONE.fill(t.toolbar)).show(ui, |ui| {
+            let row = ui.max_rect();
+            theme::separator(ui.painter(), row, row.bottom() - 0.5, t.border);
+            command_toolbar(app, ui, row, false);
+        });
+    }
+}
+
+pub(crate) fn command_toolbar(app: &mut CadApp, ui: &mut egui::Ui, row: Rect, compact: bool) {
+    let t = Tokens::get();
+    let mac = ui.ctx().os().is_mac();
+    let mut x = row.left() + if !compact && app.integrated_titlebar && mac { 120.0 } else { 4.0 };
+    let size = if compact { 18.0 } else { theme::TOOL_BUTTON };
+    let glyph_size = if compact { 15.0 } else { theme::TOOL_GLYPH };
+    let gap = if compact { 1.0 } else { theme::TOOL_GAP };
+    let group_gap = if compact { 5.0 } else { theme::TOOL_GROUP_GAP };
+    let step = size + gap;
+    let group_spacing = gap + group_gap;
+    let mut clicked = None;
+    let widths: Vec<_> = TOOLBAR.iter().map(|group| toolbar_tools(group, compact).count() as f32 * step - gap).collect();
+    let available = (row.right() - theme::CHROME_INSET - x).max(0.0);
+    let items: Vec<_> = widths.iter().enumerate().map(|(i, w)| FitItem::new(*w, i as u16, FitKeep::Free)).collect();
+    let fit = craft_behavior::fit::fit_items(&items, available, group_spacing, group_spacing, theme::TOOL_MORE);
+    if !fit.overflow.is_empty() && available < theme::TOOL_MORE {
+        // Very small windows still expose the complete command row by scrolling.
+        ui.scope_builder(egui::UiBuilder::new().max_rect(row.shrink2(vec2(4.0, 0.0))), |ui| {
+            egui::ScrollArea::horizontal().id_salt("toolbar_small").show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    for group in TOOLBAR {
+                        for (icon, cmd, tip, _) in toolbar_tools(group, compact) {
+                            let (_, response) = ui.allocate_exact_size(vec2(size, size), Sense::click());
+                            if toolbar_button(ui, response, *icon, tip, glyph_size).clicked() {
+                                clicked = Some(*cmd);
+                            }
+                        }
+                        ui.add_space(group_gap);
+                    }
+                });
+            });
+        });
+        if let Some(command) = clicked {
+            app.start(command);
+        }
+        return;
+    }
+    for (position, index) in fit.shown.iter().enumerate() {
+        let Some(group) = TOOLBAR.get(*index) else { continue };
+        if position > 0 {
+            let separator = x - group_spacing / 2.0;
+            ui.painter().vline(separator, row.y_range().shrink(6.0), Stroke::new(1.0, t.border));
+        }
+        for (icon, cmd, label, shortcut) in toolbar_tools(group, compact) {
+            let br = Rect::from_min_size(pos2(x, row.center().y - size / 2.0), vec2(size, size));
+            let resp = ui.interact(br, ui.scope_id().with(("tb", *cmd)), Sense::click());
+            let tip = match shortcut {
+                Some(sc) => format!("{} ({})", crate::i18n::t(label), crate::menus::shortcut_label(sc, mac)),
+                None => crate::i18n::t(label).to_string(),
+            };
+            if toolbar_button(ui, resp, *icon, &tip, glyph_size).clicked() {
+                clicked = Some(*cmd);
+            }
+            x += step;
+        }
+        x += group_gap;
+    }
+    if !fit.overflow.is_empty() {
+        let br = Rect::from_min_size(pos2(x, row.center().y - size / 2.0), vec2(theme::TOOL_MORE, size));
+        let response = ui.interact(br, ui.scope_id().with("toolbar_more"), Sense::click());
+        icons::control_surface(ui.painter(), &response, false);
+        for offset in [-5.0, 0.0, 5.0] {
+            ui.painter().circle_filled(br.center() + vec2(offset, 0.0), 1.5, t.text);
+        }
+        icons::describe_control(ui, &response, "More toolbar commands", None, false);
+        egui::Popup::menu(&response).show(|ui| {
+            for (position, index) in fit.overflow.iter().enumerate() {
+                let Some(group) = TOOLBAR.get(*index) else { continue };
+                if position > 0 {
+                    ui.separator();
+                }
+                for (_, command, label, _) in toolbar_tools(group, compact) {
+                    let response = ui.button(crate::i18n::t(label));
+                    crate::control::record_widget(ui, &response, label, "button", None);
+                    if response.clicked() {
+                        clicked = Some(*command);
+                        ui.close();
+                    }
+                }
+            }
+        });
+        response.on_hover_text(crate::tl!("More toolbar commands"));
+    }
+    if let Some(c) = clicked {
+        app.start(c);
+    }
+}
+
+pub(crate) fn toolbar_button(ui: &egui::Ui, response: egui::Response, icon: Icon, label: &str, glyph_size: f32) -> egui::Response {
     icons::control_surface(ui.painter(), &response, false);
-    icons::paint_in_control(ui.painter(), &response, icon, theme::TOOL_GLYPH);
+    icons::paint_in_control(ui.painter(), &response, icon, glyph_size);
     icons::describe_control(ui, &response, label, None, false);
     response.on_hover_text(crate::i18n::t(label))
 }
@@ -176,13 +187,14 @@ fn toolbar_button(ui: &egui::Ui, response: egui::Response, icon: Icon, label: &s
 /// File tabs: switcher, "+", Start, open drawings.
 pub fn file_tabs(app: &mut CadApp, ui: &mut egui::Ui) {
     let t = Tokens::get();
-    egui::Panel::top("cc_file_tabs").exact_size(26.0).frame(egui::Frame::NONE.fill(t.chrome_dark)).show(ui, |ui| {
+    let height = if app.ui.classic_workspace { 21.0 } else { 26.0 };
+    egui::Panel::top("cc_file_tabs").exact_size(height).frame(egui::Frame::NONE.fill(t.chrome_dark)).show(ui, |ui| {
         let r = ui.max_rect();
         let mut x = r.left() + 4.0;
-        let ib = Rect::from_min_size(pos2(x, r.top() + 4.0), vec2(18.0, 18.0));
+        let ib = Rect::from_min_size(pos2(x, r.center().y - 9.0), vec2(18.0, 18.0));
         icons::paint(ui.painter(), ib.shrink(1.0), Icon::Switcher, false);
         x += 24.0;
-        let plus = Rect::from_min_size(pos2(x, r.top() + 4.0), vec2(18.0, 18.0));
+        let plus = Rect::from_min_size(pos2(x, r.center().y - 9.0), vec2(18.0, 18.0));
         let presp = ui.interact(plus, ui.scope_id().with("tab+"), Sense::click());
         icons::paint(ui.painter(), plus.shrink(2.0), Icon::Plus, false);
         icons::describe_control(ui, &presp, "New Drawing", None, false);
@@ -356,7 +368,7 @@ pub fn status_bar(app: &mut CadApp, ui: &mut egui::Ui) {
         let s = app.session.settings.clone();
         let anno_all = app.session.doc().is_ok_and(|d| d.anno_all_visible());
         use cadcraft_engine::snap::mode;
-        let toggles: Vec<(Icon, bool, &str, &str)> = vec![
+        let mut toggles: Vec<(Icon, bool, &str, &str)> = vec![
             (Icon::Grid, s.gridmode, "grid", "Grid (F7)"),
             (Icon::Snap, s.snapmode, "snap", "Snap Mode (F9)"),
             (Icon::Ortho, s.orthomode, "ortho", "Ortho Mode (F8)"),
@@ -372,6 +384,9 @@ pub fn status_bar(app: &mut CadApp, ui: &mut egui::Ui) {
             (Icon::Workspace, false, "ui.noop", "Workspace Switching"),
             (Icon::Gear, false, "ui.dialog.dsettings", "Drafting Settings"),
         ];
+        if app.ui.classic_workspace {
+            toggles.retain(|(_, _, command, _)| *command != "ui.noop");
+        }
         let size = theme::STATUS_BUTTON;
         let rx = r.right() - 8.0 - toggles.len() as f32 * (size + 4.0);
         // Coordinates, in the current UCS.

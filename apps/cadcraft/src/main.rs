@@ -760,6 +760,7 @@ fn main() -> eframe::Result {
             if let Some(ui) = restored {
                 app.ui = ui;
             }
+            app.use_classic_workspace();
             app.set_system_cursor_default(vars.system_cursor == Switch::On);
             // Native Wayland answers a clipboard request asynchronously; every other backend in the
             // next frame (egui-winit).
@@ -874,6 +875,8 @@ fn main() -> eframe::Result {
 /// would keep the window from appearing, and the file is the drawing the launch asked for. The
 /// blank drawing in the units the profile asks for (MEASUREINIT) stands in until it arrives.
 fn first_drawing(app: &mut cadcraft_ui_egui::CadApp) {
+    let classic_blank =
+        app.ui.classic_workspace && app.session.docs.is_empty() && !app.opening.busy() && app.session.settings.qnewtemplate.is_empty();
     if app.session.docs.is_empty()
         && !app.opening.busy()
         && let Err(e) = app.session.execute("new", &serde_json::json!({}))
@@ -883,6 +886,9 @@ fn first_drawing(app: &mut cadcraft_ui_egui::CadApp) {
     if app.session.docs.is_empty() {
         let metric = app.session.settings.measureinit;
         app.session.new_drawing(metric);
+    }
+    if classic_blank {
+        let _ = app.session.execute("grid", &serde_json::json!({"on": false}));
     }
 }
 

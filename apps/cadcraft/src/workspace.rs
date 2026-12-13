@@ -37,6 +37,7 @@ fn snapshot(ui: &UiState) -> Result<Value, String> {
     Ok(json!({
         "docking": ui.docking,
         "dockingVersion": cadcraft_ui_egui::docking::LAYOUT_VERSION,
+        "classicWorkspace": ui.classic_workspace,
         "showToolsets": ui.show_toolsets,
         "showPalettes": ui.show_palettes,
         "showToolbar": ui.show_toolbar,

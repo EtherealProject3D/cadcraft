@@ -28,6 +28,7 @@ pub mod bedit;
 pub mod canvas;
 pub mod capture;
 pub mod chrome;
+mod classic;
 pub mod clipboard;
 pub mod closing;
 pub mod cmdline;
@@ -109,6 +110,8 @@ pub const RECENT_FILES: usize = 9;
 #[serde(default, rename_all = "camelCase")]
 pub struct UiState {
     pub docking: docking::Workspace,
+    /// The desktop's Classic workspace uses compact toolbars around the drawing.
+    pub classic_workspace: bool,
 
     pub interface_language: i18n::Preference,
     pub show_toolsets: bool,
@@ -211,6 +214,7 @@ impl Default for UiState {
     fn default() -> Self {
         UiState {
             docking: docking::default_workspace(),
+            classic_workspace: false,
 
             interface_language: i18n::Preference::default(),
             show_toolsets: true,
@@ -1335,6 +1339,7 @@ impl CadApp {
         // browser report changes as input); the saved choice itself never changes here.
         let shown = self.ui.theme.resolve(ctx.system_theme());
         theme::set_active(shown);
+        theme::set_classic(self.ui.classic_workspace);
         theme::set_canvas(self.options.canvas());
         let follows_system = self.ui.theme == theme::ThemePref::System;
         if self.shown_theme != Some(shown) || self.shown_follows_system != follows_system {
@@ -1379,7 +1384,22 @@ impl CadApp {
         }
     }
 
-    /// Draw one UI pass: title/toolbar, optional menu/status bar/file tabs, the standalone tool-set strip when a drawing is shown but Tool Sets is not docked, docking or the start page, and the floating overlays; record `frame_ms`. Runs on every pass, including one egui later discards.
+    /// Select the Classic desktop workspace. An existing Classic workspace keeps its panel choices.
+    pub fn use_classic_workspace(&mut self) {
+        if self.ui.classic_workspace {
+            return;
+        }
+        self.ui.classic_workspace = true;
+        self.ui.show_toolsets = false;
+        self.ui.show_palettes = false;
+        self.ui.show_viewcube = false;
+        if self.ui.history_lines == UiState::default().history_lines {
+            self.ui.history_lines = 2;
+        }
+        self.shown_theme = None;
+    }
+
+    /// Draw the workspace and its dialogs on every UI pass, including a discarded pass.
     fn draw(&mut self, ui: &mut egui::Ui) {
         let t0 = now_ms();
         if ui.ctx().current_pass_index() == 0 {
@@ -1389,7 +1409,12 @@ impl CadApp {
         control::begin_frame(ui.ctx());
         let t = theme::Tokens::get();
         self.follow_title_bar(ui.ctx());
-        chrome::title_and_toolbar(self, ui);
+        let classic = self.ui.classic_workspace;
+        if classic {
+            chrome::title(self, ui);
+        } else {
+            chrome::title_and_toolbar(self, ui);
+        }
         if self.ui.in_window_menu {
             menus::menu_bar(self, ui);
         }
@@ -1400,7 +1425,17 @@ impl CadApp {
             chrome::file_tabs(self, ui);
         }
         let has_doc = !self.session.docs.is_empty() && !self.ui.start_tab;
-        if has_doc && !self.ui.show_toolsets {
+        if classic {
+            if self.ui.show_toolbar {
+                classic::horizontal(self, ui, has_doc);
+            }
+            if has_doc && self.ui.show_command_line {
+                cmdline::dock(self, ui);
+            }
+            if has_doc && self.ui.show_toolbar {
+                classic::edge_tools(self, ui);
+            }
+        } else if has_doc && !self.ui.show_toolsets {
             palettes::toolsets_strip(self, ui);
         }
         self.canvas.esc_used = false;

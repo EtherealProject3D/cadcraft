@@ -653,7 +653,7 @@ fn paint_pointer_overlay(frame: &mut CanvasPaint<'_>, paper_rect: Option<Rect>, 
         crate::cmdline::keyboard(app, ui.ctx());
     }
     // Command line overlay.
-    if app.ui.show_command_line {
+    if app.ui.show_command_line && !app.ui.classic_workspace {
         crate::cmdline::show(app, ui, full);
     }
     // Crosshair cursor.

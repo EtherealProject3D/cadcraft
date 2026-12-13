@@ -53,6 +53,7 @@ pub struct CmdLine {
 /// The most history lines the command line shows above its bar.
 pub const MAX_LINES: usize = 12;
 const LINE_H: f32 = 16.0;
+const DOCK_LINE_H: f32 = 13.0;
 
 /// The Dynamic Input frame for the prompt on screen, or `None` when the value boxes are not live
 /// (Dynamic Input off, no point prompt, a prompt asking for a scale factor, which shows its own
@@ -680,6 +681,13 @@ pub fn show(app: &mut CadApp, ui: &mut egui::Ui, canvas: Rect) {
             p.text(pos2(hr.left() + 8.0, hr.top() + 1.0 + lh * i as f32), egui::Align2::LEFT_TOP, l, crate::theme::small(), t.text_dim);
         }
     }
+    paint_prompt(app, ui, &p, bar, t);
+    let above = if lines.is_empty() { 0.0 } else { LINE_H * lines.len() as f32 + 6.0 };
+    paint_suggestions(app, ui, &p, bar, above, t);
+}
+
+fn paint_prompt(app: &mut CadApp, ui: &mut egui::Ui, p: &egui::Painter, bar: Rect, t: Tokens) {
+    let h = bar.height();
     p.rect_filled(bar, 3.0, t.cmd_bg);
     p.rect_stroke(bar, 3.0, Stroke::new(1.0, t.cmd_border), egui::StrokeKind::Inside);
     // Prompt glyph.
@@ -786,21 +794,20 @@ pub fn show(app: &mut CadApp, ui: &mut egui::Ui, canvas: Rect) {
     app.cmd.ime_rect = Some((bar, caret));
     // History chevron.
     crate::icons::paint(
-        &p,
+        p,
         Rect::from_center_size(pos2(bar.right() - 14.0, bar.center().y), vec2(14.0, 14.0)),
         if app.cmd.expanded { crate::icons::Icon::ChevronDown } else { crate::icons::Icon::ChevronUp },
         false,
     );
-    // AutoComplete list.
+}
+
+fn paint_suggestions(app: &mut CadApp, ui: &mut egui::Ui, p: &egui::Painter, bar: Rect, above: f32, t: Tokens) {
     if !app.session.prompting() {
         let sug = suggestions_in(&app.session, &app.cmd.buffer);
         if !sug.is_empty() {
             let rh = 20.0;
             let lr = Rect::from_min_size(
-                pos2(
-                    bar.left() + 24.0,
-                    bar.top() - 6.0 - rh * sug.len() as f32 - (if lines.is_empty() { 0.0 } else { 16.0 * lines.len() as f32 + 6.0 }),
-                ),
+                pos2(bar.left() + 24.0, bar.top() - 6.0 - rh * sug.len() as f32 - above),
                 vec2((bar.width() - 24.0).max(0.0), rh * sug.len() as f32),
             );
             p.rect_filled(lr, 3.0, t.list_bg);
@@ -828,6 +835,110 @@ pub fn show(app: &mut CadApp, ui: &mut egui::Ui, canvas: Rect) {
             }
         }
     }
+}
+
+/// Classic prompt and resizable history reserve space below the drawing.
+pub(crate) fn dock(app: &mut CadApp, ui: &mut egui::Ui) {
+    const PROMPT_HEIGHT: f32 = 19.0;
+    const GRIP: f32 = 3.0;
+    let available = ui.available_rect_before_wrap();
+    let capacity = ((available.height() - 155.0).max(0.0) / DOCK_LINE_H) as usize;
+    let lines = app.ui.history_lines.min(MAX_LINES).min(capacity);
+    let scheme = Tokens::get();
+    let mut prompt = Rect::NOTHING;
+    egui::Panel::bottom("classic_command_line")
+        .exact_size(PROMPT_HEIGHT + GRIP + DOCK_LINE_H * lines as f32)
+        .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(0xc8)))
+        .show(ui, |ui| {
+            let region = ui.max_rect();
+            let strip = Rect::from_min_size(region.min, vec2(region.width(), GRIP));
+            resize_dock_history(app, ui, strip, lines);
+            let ink = egui::Color32::from_gray(0x22);
+            for (i, line) in app.session.log.iter().rev().take(lines).rev().enumerate() {
+                ui.painter().text(
+                    pos2(region.left() + 6.0, strip.bottom() + DOCK_LINE_H * i as f32),
+                    egui::Align2::LEFT_TOP,
+                    line,
+                    crate::theme::mono(),
+                    ink,
+                );
+            }
+            prompt = Rect::from_min_max(pos2(region.left(), region.bottom() - PROMPT_HEIGHT), region.max);
+            let response = ui.interact(prompt, ui.scope_id().with("classic_prompt"), Sense::click());
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, crate::tl!("Command line")));
+            crate::control::record_widget(ui, &response, "Command line", "text input", None);
+            if response.clicked() {
+                ui.ctx().memory_mut(|m| m.request_focus(crate::framework::drawing_id()));
+            }
+            let history = Rect::from_min_max(pos2(prompt.right() - 26.0, prompt.top()), prompt.max);
+            let response = ui.interact(history, ui.scope_id().with("classic_history"), Sense::click());
+            if response.clicked() {
+                let _ = app.run("ui.toggle.history", serde_json::json!({}));
+            }
+            let prompt_colors = Tokens {
+                cmd_bg: egui::Color32::WHITE,
+                text: ink,
+                text_faint: egui::Color32::from_gray(0x51),
+                text_dim: egui::Color32::from_gray(0x51),
+                cmd_keyword: egui::Color32::from_rgb(0x16, 0x48, 0x8a),
+                cmd_keyword_hover: egui::Color32::from_rgb(0xda, 0xe5, 0xf4),
+                ..scheme
+            };
+            let painter = ui.painter_at(prompt);
+            paint_prompt(app, ui, &painter, prompt, prompt_colors);
+            crate::icons::describe_control(ui, &response, "Command history", Some(app.cmd.expanded), false);
+            crate::shortcut_menus::attach(app, &response, crate::shortcut_menus::command_line_entries);
+        });
+    if prompt.is_positive() {
+        dock_overlays(app, ui, available, prompt, lines as f32 * DOCK_LINE_H + GRIP, scheme);
+    }
+}
+
+fn resize_dock_history(app: &mut CadApp, ui: &egui::Ui, strip: Rect, lines: usize) {
+    let resize = ui.interact(strip, ui.scope_id().with("history_grip"), Sense::drag()).on_hover_cursor(egui::CursorIcon::ResizeVertical);
+    ui.painter().hline(strip.x_range(), strip.top() + 1.0, Stroke::new(1.0, Tokens::get().border));
+    if resize.drag_started() {
+        app.cmd.resize_from = ui.input(|i| i.pointer.press_origin()).map(|start| (start.y, lines));
+    }
+    if let Some((start, previous)) = app.cmd.resize_from {
+        if let (true, Some(point)) = (resize.dragged(), resize.interact_pointer_pos()) {
+            let count = (previous as f32 + (start - point.y) / DOCK_LINE_H).round().clamp(0.0, MAX_LINES as f32) as usize;
+            if app.ui.history_lines != count {
+                let _ = app.run("ui.cmdline.lines", serde_json::json!({"lines": count}));
+            }
+        } else {
+            app.cmd.resize_from = None;
+        }
+    }
+}
+
+fn dock_overlays(app: &mut CadApp, ui: &egui::Ui, available: Rect, prompt: Rect, above: f32, scheme: Tokens) {
+    let bottom = prompt.top() - above - 6.0;
+    if app.cmd.expanded {
+        let room = (bottom - available.top()).max(0.0);
+        let height = (LINE_H * app.session.log.len().max(3) as f32 + 4.0).min(room * 0.55);
+        if height >= LINE_H {
+            let rect = Rect::from_min_max(pos2(prompt.left() + 4.0, bottom - height), pos2((prompt.left() + 760.0).min(prompt.right()), bottom));
+            floating_command_area(ui, "classic_history_overlay", rect, |child| history_window(app, child, rect));
+        }
+    } else if !app.session.prompting() {
+        let count = suggestions_in(&app.session, &app.cmd.buffer).len();
+        if count > 0 && prompt.width() > 48.0 {
+            let bar = Rect::from_min_max(prompt.min, pos2((prompt.left() + 540.0).min(prompt.right()), prompt.bottom()));
+            let rect = Rect::from_min_max(pos2(bar.left() + 24.0, bottom - count as f32 * 20.0), pos2(bar.right(), bottom));
+            floating_command_area(ui, "classic_suggestions_overlay", rect, |child| {
+                let painter = child.painter_at(rect);
+                paint_suggestions(app, child, &painter, bar, above, scheme);
+            });
+        }
+    }
+}
+
+fn floating_command_area(ui: &egui::Ui, id: &str, rect: Rect, paint: impl FnOnce(&mut egui::Ui)) {
+    egui::Area::new(egui::Id::unique(id)).order(egui::Order::Foreground).fixed_pos(rect.min).movable(false).show(ui.ctx(), |ui| {
+        ui.set_min_size(rect.size());
+        paint(ui);
+    });
 }
 
 /// The command line's areas, laid out like [`show`] draws them.

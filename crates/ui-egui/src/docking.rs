@@ -444,7 +444,8 @@ fn publish_visibility(app: &mut crate::CadApp, workspace: &Workspace) {
 pub fn command(app: &mut crate::CadApp, reset: bool, params: &Value) -> Result<Value, String> {
     let mut workspace = app.ui.docking.clone();
     if reset {
-        workspace.replace(default_workspace());
+        let layout = if app.ui.classic_workspace { Workspace::new(Layout::new(Some(tabs(Panel::Canvas)), Vec::new())) } else { default_workspace() };
+        workspace.replace(layout);
     } else {
         sync(&mut workspace, app)?;
         apply_command(&mut workspace, params)?;

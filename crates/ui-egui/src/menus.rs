@@ -838,9 +838,18 @@ pub(crate) fn entry_ui(ui: &mut egui::Ui, e: &Entry, clicked: &mut Option<String
 
 pub fn menu_bar(app: &mut CadApp, ui: &mut egui::Ui) {
     let t = crate::theme::Tokens::get();
-    let tree = tree(app);
+    let mut tree = tree(app);
+    if app.ui.classic_workspace
+        && let Some((_, tools)) = tree.iter_mut().find(|(name, _)| name == "Tools")
+        && let Some(index) = tools.iter().position(|entry| matches!(entry, Entry::Sub { label, .. } if label == "Parametric"))
+        && let Entry::Sub { label, children } = tools.remove(index)
+    {
+        let window = tree.iter().position(|(name, _)| name == "Window").unwrap_or(tree.len());
+        tree.insert(window, (label, children));
+    }
     let mut clicked = None;
-    egui::Panel::top("cc_menubar").exact_size(22.0).frame(egui::Frame::NONE.fill(t.menu_bar).inner_margin(egui::Margin::symmetric(6, 0))).show(
+    let height = if app.ui.classic_workspace { 18.0 } else { 22.0 };
+    egui::Panel::top("cc_menubar").exact_size(height).frame(egui::Frame::NONE.fill(t.menu_bar).inner_margin(egui::Margin::symmetric(6, 0))).show(
         ui,
         |ui| {
             let row = ui.max_rect().expand2(egui::vec2(6.0, 0.0));
